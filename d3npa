@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>電波文案生成器</title>
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <style>
+    :root {
+      --aqua-main: #40E0D0;      /* 主水色 */
+      --aqua-light: #E0F7FA;     /* 淺水色背景 */
+      --aqua-dark: #00ACC1;      /* 深水色強調 */
+      --pixel-line: #9ACBE3;     /* 圖2像素框水藍色 */
+      --pixel-text: #6BA6C7;     /* 圖2標題水藍色 */
+      --pixel-sub: #CBE6F5;      /* 圖2淺水藍點綴 */
+      --white: #FFFFFF;
+      --text-color: #2C3E50;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    }
+
+    body {
+      background: linear-gradient(135deg, var(--white) 0%, var(--aqua-light) 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      color: var(--text-color);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 600px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* ================= 參考圖 2 風格的水色像素標題框 ================= */
+    .title-frame {
+      position: relative;
+      margin-top: 16px;
+      margin-bottom: 34px;
+      padding: 22px 42px;
+      background: linear-gradient(180deg, #FFFFFF 35%, #E4F4FC 100%);
+      border: 3px solid var(--pixel-line);
+      box-shadow: 0 6px 18px rgba(154, 203, 227, 0.22);
+    }
+
+    .title-frame::after {
+      content: '';
+      position: absolute;
+      bottom: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 65%;
+      height: 3px;
+      background: linear-gradient(90deg, var(--pixel-sub) 0%, var(--pixel-sub) 30%, transparent 30%, transparent 36%, var(--pixel-sub) 36%, var(--pixel-sub) 100%);
+    }
+
+    .pixel-cat {
+      position: absolute;
+      top: -22px;
+      left: 16px;
+      width: 54px;
+      height: 30px;
+      image-rendering: pixelated;
+      pointer-events: none;
+    }
+
+    .pixel-halo {
+      position: absolute;
+      top: -18px;
+      right: -14px;
+      width: 48px;
+      height: 42px;
+      image-rendering: pixelated;
+      pointer-events: none;
+    }
+
+    .pixel-bottle {
+      position: absolute;
+      bottom: -8px;
+      left: -14px;
+      width: 28px;
+      height: 40px;
+      image-rendering: pixelated;
+      pointer-events: none;
+    }
+
+    .pixel-sparkles {
+      position: absolute;
+      top: -14px;
+      left: -18px;
+      width: 26px;
+      height: 26px;
+      image-rendering: pixelated;
+      pointer-events: none;
+    }
+
+    .pixel-title {
+      font-family: 'DotGothic16', monospace, sans-serif;
+      font-size: 34px;
+      font-weight: normal;
+      color: var(--pixel-text);
+      letter-spacing: 5px;
+      text-align: center;
+      text-shadow: 2px 2px 0px #FFFFFF, 3px 3px 0px var(--pixel-sub);
+      user-select: none;
+    }
+
+    /* ================= 搜尋輸入欄區塊 ================= */
+    .search-box {
+      width: 100%;
+      display: flex;
+      background: var(--white);
+      border: 3px solid var(--aqua-main);
+      border-radius: 50px;
+      padding: 6px;
+      box-shadow: 0 8px 20px rgba(64, 224, 208, 0.2);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .search-box:focus-within {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 25px rgba(64, 224, 208, 0.35);
+    }
+
+    .search-input {
+      flex: 1;
+      border: none;
+      outline: none;
+      padding: 12px 20px;
+      font-size: 16px;
+      background: transparent;
+      color: var(--text-color);
+    }
+
+    .search-input::placeholder {
+      color: #95A5A6;
+    }
+
+    .search-btn {
+      background: var(--aqua-main);
+      color: var(--white);
+      border: none;
+      border-radius: 40px;
+      padding: 12px 28px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .search-btn:hover {
+      background: var(--aqua-dark);
+    }
+
+    /* ================= 輸出結果區塊 ================= */
+    .result-area {
+      width: 100%;
+      margin-top: 35px;
+      display: none;
+      align-items: center;
+      gap: 18px;
+      animation: fadeIn 0.4s ease forwards;
+    }
+
+    .result-area.active {
+      display: flex;
+    }
+
+    .character-box {
+      width: 115px;
+      height: 115px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .character-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      image-rendering: pixelated;
+    }
+
+    .speech-bubble {
+      position: relative;
+      background: var(--white);
+      border: 2.5px solid var(--aqua-main);
+      border-radius: 20px;
+      padding: 20px 24px;
+      flex: 1;
+      font-size: 16px;
+      line-height: 1.65;
+      box-shadow: 0 6px 16px rgba(64, 224, 208, 0.15);
+      word-break: break-word;
+    }
+
+    .speech-bubble::before {
+      content: '';
+      position: absolute;
+      left: -14px;
+      top: 50%;
+      transform: translateY(-50%);
+      border-width: 8px 14px 8px 0;
+      border-style: solid;
+      border-color: transparent var(--aqua-main) transparent transparent;
+    }
+
+    .speech-bubble::after {
+      content: '';
+      position: absolute;
+      left: -10px;
+      top: 50%;
+      transform: translateY(-50%);
+      border-width: 6px 11px 6px 0;
+      border-style: solid;
+      border-color: transparent var(--white) transparent transparent;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 480px) {
+      .title-frame {
+        padding: 18px 24px;
+      }
+      .pixel-title {
+        font-size: 25px;
+        letter-spacing: 3px;
+      }
+      .character-box {
+        width: 88px;
+        height: 88px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <!-- 參考圖 2 風格的水色像素標題 -->
+    <div class="title-frame">
+      <svg class="pixel-sparkles" viewBox="0 0 13 13" fill="none" xmlns="http://w3.org">
+        <path d="M9 1H11V3H9V1ZM3 5H4V7H6V8H4V10H3V8H1V7H3V5Z" fill="#CBE6F5"/>
+      </svg>
+
+      <svg class="pixel-cat" viewBox="0 0 27 15" fill="none" xmlns="http://w3.org">
+        <path d="M2 2H4V4H6V5H12V4H14V2H16V12H2V2Z" fill="#FFFFFF"/>
+        <path d="M2 1H4V2H2V1ZM14 1H16V2H14V1ZM1 2H2V12H1V2ZM4 2H6V4H4V2ZM12 2H14V4H12V2ZM16 2H17V12H16V2ZM6 4H12V5H6V4ZM5 7H7V9H5V7ZM11 7H13V9H11V7ZM18 6H23V8H21V10H23V12H17V10H20V8H18V6Z" fill="#9ACBE3"/>
+      </svg>
+
+      <svg class="pixel-halo" viewBox="0 0 24 21" fill="none" xmlns="http://w3.org">
+        <path d="M4 2H14V4H18V8H20V13H16V11H6V9H2V4H4V2Z" fill="#FFFFFF"/>
+        <path d="M4 1H14V2H4V1ZM2 2H4V4H2V2ZM14 2H16V4H14V2ZM1 4H2V9H1V4ZM16 4H18V6H16V4ZM2 9H6V11H2V9ZM18 6H20V13H18V6ZM6 11H16V13H6V11ZM7 13H9V18H7V13ZM14 13H16V16H14V13Z" fill="#9ACBE3"/>
+      </svg>
+
+      <svg class="pixel-bottle" viewBox="0 0 14 20" fill="none" xmlns="http://w3.org">
+        <rect x="2" y="4" width="10" height="14" fill="#FFFFFF"/>
+        <path d="M4 1H10V3H4V1ZM2 3H12V5H2V3ZM1 5H2V18H1V5ZM12 5H13V18H12V5ZM2 18H12V19H2V18ZM3 6H11V8H3V6ZM6 10H8V12H6V10ZM4 14H7V17H4V14ZM8 15H10V17H8V15Z" fill="#9ACBE3"/>
+      </svg>
+
+      <h1 class="pixel-title">電波文案生成器</h1>
+    </div>
+
+    <!-- 單一輸入欄 -->
+    <div class="search-box">
+      <input type="text" id="keywordInput" class="search-input" placeholder="輸入一個詞，接收宇宙電波..." autocomplete="off">
+      <button id="generateBtn" class="search-btn">接收</button>
+    </div>
+
+    <!-- 結果輸出區：左側圖 1 素材，右側文字氣泡框 -->
+    <div id="resultArea" class="result-area">
+      <div class="character-box">
+        <img id="avatarImg" src="character.png" alt="角色素材">
+      </div>
+      <div id="speechBubble" class="speech-bubble"></div>
+    </div>
+  </div>
+
+  <script>
+    const inputEl = document.getElementById('keywordInput');
+    const btnEl = document.getElementById('generateBtn');
+    const resultArea = document.getElementById('resultArea');
+    const speechBubble = document.getElementById('speechBubble');
+
+    const denpaGenerators = [
+      (kw) => `會游泳的人類其實就是沒有魚鰭的魚，那會想到「${kw}」的你，四捨五入也算是半個${kw}了。`,
+      (kw) => `剛才窗外的雲朵偷偷傳訊給我，說它今天其實很想cosplay成${kw}，只是風太大一直吹歪。`,
+      (kw) => `如果把${kw}放進微波爐裡轉三秒，會不會變成昨天忘記喝完的那半杯彈珠汽水？`,
+      (kw) => `我有一個大膽的猜測：地球每天自轉的動力，有百分之八十來自大家對${kw}的發呆能量。`,
+      (kw) => `剛剛路過巷口的自動販賣機，它悄悄告訴我，${kw}在禮拜二的下午通常會呈現半透明狀態。`,
+      (kw) => `只要眨眼的速度夠快，所有的${kw}看起來就會像是在跳踢踏舞的企鵝。`,
+      (kw) => `其實沒有所謂的${kw}，那只是宇宙為了防止人類突然學會飛翔，而設定的可愛貼圖。`,
+      (kw) => `有沒有一種可能，不是你在看${kw}，而是${kw}正在透過空氣觀察人類發呆的樣子？`,
+      (kw) => `把「${kw}」倒過來唸三遍，耳朵旁邊就會多出一種像蘇打氣泡破掉的聲音，啵的一聲就消散了。`,
+      (kw) => `科學家還沒發現，${kw}在沒有人盯著看的時候，其實會偷偷跟冰箱裡的布丁交換日記。`,
+      (kw) => `今天的天空呈現一種很適合${kw}的淺藍色，感覺隨時都會從雲層裡掉出幾顆軟糖。`,
+      (kw) => `當你同時想到${kw}跟海綿蛋糕，大腦就會自動幫你播放一段不存在的背景音樂。`,
+      (kw) => `嚴格來說，${kw}跟會走路的棉花糖沒有任何差別，差別只在於棉花糖不用繳水電費。`,
+      (kw) => `我問過家裡的電風扇了，它轉了三圈之後表示：${kw}其實是平行時空掉下來的備用零件。`,
+      (kw) => `如果給${kw}裝上一對小翅膀，它大概也不會飛去哪裡，只會停在電線桿上陪麻雀吹風。`,
+      (kw) => `每次有人提到${kw}，遠方的海平面就會莫名其妙多出一個小小的水花，不信你聽。`,
+      (kw) => `其實${kw}也是有情緒的，下雨天的時候它會把自己折疊成一朵不會淋濕的小香菇。`,
+      (kw) => `假如把全世界的${kw}收集起來放進玻璃罐，搖一搖應該會發出像風鈴一樣清脆的聲音吧。`,
+      (kw) => `昨晚夢見${kw}穿著雨衣在月球上散步，我問它在找什麼，它說它在等一班不會誤點的流星。`,
+      (kw) => `仔細想想，人類每天都在呼吸空氣，而${kw}也存在於空氣裡，所以我們體內其實住著一點點${kw}。`,
+      (kw) => `據說在凌晨三點整對著水杯喊一聲「${kw}」，水裡就會浮現出明天早餐該吃什麼的啟示。`,
+      (kw) => `不要小看${kw}，它可是昨天剛通過宇宙認證的「一級發呆輔助專員」。`,
+      (kw) => `有時候覺得自己像一顆電池，而${kw}就是那個插上去卻不知道在充什麼電的神秘插座。`,
+      (kw) => `如果${kw}是一首歌曲，那它一定是只有前奏、沒有副歌，聽完讓人一頭霧水卻又想重播的類型。`,
+      (kw) => `路邊的野貓剛剛看了我一眼，眼神裡寫滿了「這個人腦袋裡一定正在想${kw}吧」的憐愛。`,
+      (kw) => `把煩惱寫在紙上折成紙飛機，只要飛過${kw}的頭頂，就會自動轉化成無害的水蒸氣。`,
+(kw) => 根據不負責任的星象觀測，今天最適合帶著對${kw}的莫名執著，去超商買一瓶冰水。,
+(kw) => 其實${kw}根本不懂什麼叫做地心引力，它只是看大家都站在地上，所以禮貌性地跟著待在這裡而已。,
+(kw) => 當風速達到每秒五公分的時候，所有的${kw}都會進入省電模式，看起來跟一顆水煮蛋沒兩樣。,
+(kw) => 你以為${kw}只是普通的${kw}嗎？錯了，它是偽裝成日常風景的外星觀光客。,
+(kw) => 如果可以跟${kw}交換一天的人生，我猜它應該會整天躺在沙發上研究天花板的紋路。,
+(kw) => 剛才左邊的耳機突然滋滋作響，翻譯出來只有四個字：「快想${kw}」。
+];
+const specialEgg = {
+"魚類": "會游泳的人類其實就是沒有魚鰭的魚，四捨五入我們都是魚類。"
+};
+let usedIndices = [];
+function generateDenpaText() {
+const keyword = inputEl.value.trim();
+if (!keyword) return;
+let outputText = "";
+if (specialEgg[keyword] && !usedIndices.includes(-1) && Math.random() < 0.5) {
+outputText = specialEgg[keyword];
+usedIndices.push(-1);
+} else {
+if (usedIndices.filter(i => i >= 0).length >= denpaGenerators.length) {
+usedIndices = usedIndices.includes(-1) ? [-1] : [];
+}
+let randomIndex;
+do {
+randomIndex = Math.floor(Math.random() * denpaGenerators.length);
+} while (usedIndices.includes(randomIndex));
+usedIndices.push(randomIndex);
+outputText = denpaGeneratorsrandomIndex;
+}
+speechBubble.textContent = outputText;
+resultArea.classList.remove('active');
+void resultArea.offsetWidth;
+resultArea.classList.add('active');
+}
+btnEl.addEventListener('click', generateDenpaText);
+inputEl.addEventListener('keypress', (e) => {
+if (e.key === 'Enter') {
+generateDenpaText();
+}
+});
+
+
